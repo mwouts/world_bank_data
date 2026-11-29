@@ -8,6 +8,17 @@
 
 This is an implementation of the [World Bank API v2](https://datahelpdesk.worldbank.org/knowledgebase/articles/889386-developer-information-overview) in Python. Use this package to explore the [World Development Indicators](http://datatopics.worldbank.org/world-development-indicators/) published by the [World Bank](http://www.worldbank.org/).
 
+## Data and API terms
+
+`world_bank_data` is an independent Python client for the World Bank Indicators
+API. The MIT license covers the client software. API access and use of the
+retrieved data are subject to the World Bank's terms and any additional terms
+specified by the dataset or its providers. Check the dataset metadata for
+attribution, reuse, and redistribution requirements.
+
+[World Bank terms and conditions](https://www.worldbank.org/ext/en/legal/terms-conditions) ·
+[World Bank dataset terms summary](https://data.worldbank.org/summary-terms-of-use)
+
 # Quick tutorial
 
 ## Installation
@@ -82,10 +93,40 @@ For instance, the call below returns the most recent estimate for the World Popu
 wb.get_series('SP.POP.TOTL', mrv=1)
 ```
 
-The result above has a 3-dimensional index. Use the argument `simplify_index` to ignore the dimensions that take a single value (here: `year` and `series`). Also, use the argument `id_or_value='id'` if you prefer your data to be indexed by the codes rather than labels:
+By default the result is a pandas Series indexed by country, series, and year.
+Year labels are strings, such as `"2016"`. Use `id_or_value="id"` to use
+codes in the index. With `simplify_index=True`, index levels containing a
+single value are dropped. One remaining level gives a Series with a simple
+index. If every level contains a single value, the result is a scalar (or
+`None` for a missing observation).
 
 ```python
 wb.get_series('SP.POP.TOTL', date='2016', id_or_value='id', simplify_index=True)
+```
+
+## Combine several indicators into a country-year panel
+
+Fetch each indicator with the same country codes, source, and date range.
+Keep the default unsimplified index, then drop the constant `Series` level
+from each result. Pandas aligns the columns by country and year and preserves
+missing observations.
+
+```python
+indicators = {
+    "population": "SP.POP.TOTL",
+    "electricity_access_pct": "EG.ELC.ACCS.ZS",
+}
+panel = pd.concat(
+    {
+        column: wb.get_series(
+            indicator, country=["BGD", "KEN"], date="2020:2023",
+            source=2, id_or_value="id",
+        ).droplevel("Series")
+        for column, indicator in indicators.items()
+    },
+    axis=1,
+).sort_index()
+panel
 ```
 
 ## Ready for an interative tutorial?
@@ -164,6 +205,5 @@ pixi run build
 
 ## License
 
-This python package is licenced under the MIT License.
-
-Please also read the World Bank [Terms of Use](https://data.worldbank.org/summary-terms-of-use) relative to the conditions that apply to the data downloaded with this package.
+The client software is licensed under the MIT License. See [Data and API terms](#data-and-api-terms)
+for the conditions that apply to the service and data.
